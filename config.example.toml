@@ -1,0 +1,24 @@
+# Sanitized template. Copy to config.local.toml and provide your own values.
+app_id = "cli_example"
+chat_id = "oc_example"
+bot_open_id = "ou_examplebot"
+private_user_id = ""
+allowed_repo = "example/team/agnes_core"
+source_repo = "~/src/agnes_core"
+data_dir = "work/state"
+lark_bin = "lark-cli"
+codex_bin = "codex"
+mcp_server = "agnes-cnb"
+identity_map = "identities.local.toml"
+auto_comment = false
+auto_approve = false
+manual_approval_enabled = false
+notify_risk_authors = false
+scheduled_pr_enabled = false
+credential_page_enabled = false
+credential_notify_group = false
+deployment_enabled = false
+deployment_browser_login_saved = false
+max_concurrent_reviews = 2
+max_concurrent_analyses = 2
+max_queue = 20

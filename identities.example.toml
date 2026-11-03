@@ -1,0 +1,7 @@
+# Use only manually verified mappings. Keep actual identities in identities.local.toml.
+# [[people]]
+# name = "Example User"
+# lark_open_id = "ou_exampleuser"
+# cnb_username = "example-user"
+# git_emails = ["user@example.com"]
+# verified = true
