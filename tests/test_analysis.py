@@ -42,7 +42,7 @@ def message(prompt, mid="om_question", **values):
 
 @pytest.mark.parametrize("prompt", [
     "帮我分析这个 bug 的进度为什么不更新", "解释当前模型出现幻觉的原因", "review 这个单词是什么意思",
-    "帮我查询 https://tenant.example.invalid/wiki/ExampleDocument?table=ExampleResource&view=vewgEiwd6b\nPAVO-BUG-0234 这个 bug 是什么问题，如何解决方案",
+    "帮我查询 https://tenant.example.invalid/wiki/ExampleDocument?table=ExampleResource&view=ExampleView\nPAVO-BUG-0234 这个 bug 是什么问题，如何解决方案",
     "分析 https://cnb.cool/example/team/agnes_core/-/pulls/1273 的背景",
 ])
 def test_prose_reaches_codex_not_local_commands(config, prompt):

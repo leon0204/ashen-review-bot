@@ -1,6 +1,8 @@
 # 阿审 · ashen-review-bot
 
-> This repository is a sanitized source snapshot. All account mappings, private hostnames, pipeline IDs, document links, and local paths are examples. Runtime state and credentials are excluded. External write features are disabled in the example config; the following feature descriptions apply after explicit local configuration. See [SECURITY.md](SECURITY.md) before configuring a new installation.
+> 这是脱敏源码版本，所有身份、内部域名、流水线编号和本机路径均为示例。真实配置、凭据和登录状态不在仓库中，示例配置默认关闭外部写入功能。
+
+**首次使用先看 [配置与使用指南](docs/CONFIGURATION.md)**：逐项说明真实值从哪里获取、写在哪个文件，以及如何验证。部署还有源码固定值需要修改，不能只填 TOML。数据保存规则见 [SECURITY.md](SECURITY.md)。
 
 本机飞书机器人：目标群真正 `@阿审`，或已核验本人私聊 → SQLite 队列 → 审查、只读查询或个人构建部署表单 → 机器人回复原会话。
 
@@ -10,11 +12,15 @@
 
 ```sh
 cd /path/to/projects/ashen-review-bot
-/opt/homebrew/bin/python3.13 -m venv .venv
+python3 -m venv .venv
 .venv/bin/python -m pip install -e '.[test]'
-.venv/bin/ashen doctor
+cp config.example.toml config.local.toml
+cp identities.example.toml identities.local.toml
+chmod 600 config.local.toml identities.local.toml
 .venv/bin/pytest -q
 ```
+
+先按配置指南填写本机文件，再运行 `.venv/bin/ashen --config ./config.local.toml doctor --bot-only` 和启动命令。下面的功能说明描述启用后的行为，不表示占位符安装已经获得权限。
 
 需要 Python 3.11+、现有 `lark-cli` 和已登录 ChatGPT 的 `codex`。已验证 CLI 版本为 lark-cli 1.0.91、codex-cli 0.153.4。不要更新或重新登录来替代缺失权限诊断。
 
@@ -24,16 +30,16 @@ cd /path/to/projects/ashen-review-bot
 
 配置默认读取 `config.example.toml`，不含任何凭据。需要更改时复制为 `config.local.toml`，所有命令增加 `--config /绝对路径/config.local.toml`。现有飞书凭据仍由 lark-cli 管理；PR 审查只在内存中复用已注册 MCP 的环境凭据。构建部署按授权使用独立浏览器登录状态。
 
-当前配置只允许「配置群」中的 `example/team/agnes_core` 和 `example/team/pavo-cli` PR，PR 的 base/head 必须属于同一仓库。默认仓库和定时提单仍为 `agnes_core`；`review_repositories` 为额外审查仓库配置本地只读源码来源。每轮按 PR 链接选择来源并复制独立 Git 对象，元数据核验、版本重试及评论/通过评审始终使用该任务的仓库，不修改全局配置。`pavo-cli` 没有 Agnes 专项技能时使用通用风险审查规则及其精确 head 的仓库指导，不套用 Agnes 领域规则。机器人的 `open_id` 已通过目标群的成员接口与 `app_id` 对应核验；不能用同名机器人或文字 `@阿审` 替代真正的 mention。
+允许群由 `chat_id` 指定，默认审查仓库由 `allowed_repo/source_repo` 指定。可通过 `review_repositories` 增加其他仓库的本地只读源码来源；PR 的 base/head 必须属于同一仓库。每轮按 PR 链接选择来源并复制独立 Git 对象，元数据核验、版本重试及评论/通过评审始终绑定该任务的仓库。新安装必须核验机器人 `open_id` 与目标应用/群的对应关系；不能用同名机器人或文字 `@阿审` 替代真正的 mention。
 
 ## 2. 运行与触发
 
 ```sh
 cd /path/to/projects/ashen-review-bot
-.venv/bin/ashen serve
+.venv/bin/ashen --config ./config.local.toml serve
 ```
 
-日常后台运行使用 `.venv/bin/ashen start`：继承当前已有凭据环境到服务内存，脱离终端后持续运行，直到 `stop`、注销或关机。启动命令等待真实 ready 标记；没有把密钥保存到文件。`serve` 用于前台排障。
+日常后台运行使用 `.venv/bin/ashen --config ./config.local.toml start`：继承当前已有凭据环境到服务内存，脱离终端后持续运行，直到 `stop`、注销或关机。启动命令等待真实 ready 标记；没有把密钥保存到文件。`serve` 用于前台排障。
 
 日志出现 `event_ready` 才表示已收到 CLI 的 `[event] ready event_key=im.message.receive_v1` 标记。不会通过固定 sleep 猜测连接成功。父服务保留事件进程的 stdin PIPE，并并发读取 stdout/stderr。
 
@@ -51,7 +57,7 @@ cd /path/to/projects/ashen-review-bot
 
 ### 本人私聊与群内构建部署
 
-当前仅授权管理员个人私聊，无需 @；示例用户甲、示例用户乙的私聊权限已撤销。`private_user_id` 配置管理员，数据目录 `private-users.json` 的额外授权列表当前为空；每次收发和执行读取，后续增删无需重启。默认强度、查询上下文及进度按各自会话隔离，卡片仅限请求者本人操作，回复持久绑定原会话；其他人私聊忽略。原配置群的用户真正 `@阿审 cicd` 可在群里打开发布表单，`@阿审 deploy` 默认仅部署已有镜像，`@阿审 cicd status` 查询自己在本群的发布任务；表单、关键进度、镜像 tag、构建/部署链接和最终结果都回复原群。私聊发起仍全程回复原私聊，群内入口不扩大任何人的私聊权限。人工确认 `pass/lgtm/确认通过` 仍只接受原配置群的真正 @命令。
+示例配置的 `private_user_id` 留空，默认关闭私聊；填入已核验管理员 ID 后，该用户可直接私聊，无需 @。额外私聊用户由本机数据目录的 `private-users.json` 控制；不需要时保持不存在或为空列表。默认强度、查询上下文及进度按各自会话隔离，卡片仅限请求者本人操作，回复持久绑定原会话。完成部署配置并启用后，原配置群的用户真正 `@阿审 cicd` 可打开群表单，`@阿审 deploy` 默认仅部署已有镜像，`@阿审 cicd status` 查询自己在本群的发布任务；详情全部回复原群。私聊发起仍回复原私聊，群入口不扩大私聊权限。人工确认 `pass/lgtm/确认通过` 仅接受原配置群的真正 @命令。
 
 授权用户私聊发送 **`cicd`**（也支持 `CI/CD`、「构建部署」）：同一张表单先选择「构建并部署」或「仅部署已有镜像」，再多选服务、选择目标环境和“静默执行”。也可直接发送 **`deploy`**（或「仅部署」），默认选中仅部署模式。英文命令不区分大小写；`cicd status` / `deploy status` /「部署进度」查询状态。仅部署时填写镜像 tag（最多 128 个字母、数字、下划线、点和短横线；不含服务名、冒号或完整镜像地址），多个服务共用此 tag，分支字段不参与执行；不查询分支 HEAD，不调用 CNB 构建，直接进入 Arbess，由镜像检测和滚动更新日志确认实际镜像。构建模式忽略手填 tag、生成新镜像，提交前随时可换分支。输入关键词后点“刷新选项”会更新分支和服务列表，并保留模式、tag、环境、静默开关及仍支持的服务。构建模式最终提交也允许直接改选分支，执行前会按实际所选分支重新核验全部服务。仓库固定 `example/team/agnes_core`，表单选项通过既有 Git 身份只读列出，服务从选定版本的 `.cnb/web_trigger.yml` 读取到项目内独立副本，最多显示 30 个分支选项。表单有效期 30 分钟，构建模式提交后若分支更新会停止并要求刷新后重新提交。
 
@@ -65,7 +71,7 @@ cd /path/to/projects/ashen-review-bot
 
 例如成功页面显示 `构建 kw-pixa-service:pavo-dev-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 版本的服务镜像`，则 `ServiceName` 选 `kw-pixa-service`，`DOCKER_TAG` 只填 `pavo-dev-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`，不填服务名或仓库地址。
 
-首次或登录过期时运行 `.venv/bin/ashen deploy-login`，在独立 Chrome 的两个标签页分别登录 CNB 和 Arbess，完成后关闭该窗口。按用户授权，登录状态仅保存在 `work/state/arbess-browser`（700 权限、Git 忽略），不输出或导出 Cookie/Token。默认勾选静默时整个流程使用 headless；取消勾选则显示独立浏览器，静默失败不会自动弹窗。电脑需保持运行和联网。
+首次或登录过期时运行 `.venv/bin/ashen --config ./config.local.toml deploy-login`，在独立 Chrome 的两个标签页分别登录 CNB 和 Arbess，完成后关闭该窗口。按用户授权，登录状态仅保存在 `work/state/arbess-browser`（700 权限、Git 忽略），不输出或导出 Cookie/Token。默认勾选静默时整个流程使用 headless；取消勾选则显示独立浏览器，静默失败不会自动弹窗。电脑需保持运行和联网。
 
 只有当前原始卡片、同一会话、原请求者本人提交的允许选项能进入持久发布队列；回调和执行均核验持久化会话与发起人，按 ID 去重，整批串行处理。其他人不能提交或刷新他人的群表单，转发卡片不能执行。整批构建及每个服务的部署开始点击前持久记录意图，结果未知或执行中重启会停止并通知，绝不重复提交。受理、提交构建、取得构建链接、全部镜像就绪、每个服务开始部署和完成时主动回复原会话；各节点通知持久去重，静默开关仅控制浏览器窗口，不关闭进度通知。可发「部署进度」查询自己在本会话的最近任务，或回复自己的对应卡片/进度消息发「查询进度」查看该任务，群内均须真正 @阿审。全部完成时统一汇总每个服务的状态、tag 和执行链接；中途异常立即停止余下操作，汇总已完成、已构建待部署、结果未确认和未执行的服务（超长结果分段完整发送）。升级等待执行和通知结束，并为未过期的旧版草稿重发新版表单，旧卡片不能触发新版任务。飞书应用须已订阅 `card.action.trigger`；监听 ready 只表示连接就绪，仍需实际点击卡片验证回调。
 
@@ -74,7 +80,7 @@ cd /path/to/projects/ashen-review-bot
 除明确的审查、设置和帮助命令之外，已校验群身份的文字/富文本请求进入独立查询队列。例如：
 
 ```text
-@阿审 帮我查询 https://tenant.example.invalid/wiki/ExampleDocument?table=ExampleResource&view=vewgEiwd6b
+@阿审 帮我查询 https://tenant.example.invalid/wiki/ExampleDocument?table=ExampleResource&view=ExampleView
 PAVO-BUG-0234 这个 bug 是什么问题，如何解决？
 ```
 
@@ -89,7 +95,7 @@ PAVO-BUG-0234 这个 bug 是什么问题，如何解决？
 本机真实验证（不发群消息、不写远端资料）：
 
 ```sh
-.venv/bin/ashen analyze-once '帮我查询 <飞书链接> PAVO-BUG-0234 的问题和解决方案'
+.venv/bin/ashen --config ./config.local.toml analyze-once '帮我查询 <飞书链接> PAVO-BUG-0234 的问题和解决方案'
 ```
 
 回答保存在 `work/state/analyses/*/answer.md`；`tools.ndjson` 只记录工具名、状态与耗时，`completed.json` 是可恢复的完成凭据。查询问题、回复及资料含内部信息，沿用数据目录 0700 权限与 Git 忽略规则。
@@ -145,7 +151,7 @@ ultra
 独立联调（真实 CNB/Codex，**不发群消息**）：
 
 ```sh
-.venv/bin/ashen review-once https://cnb.cool/example/team/agnes_core/-/pulls/1131
+.venv/bin/ashen --config ./config.local.toml review-once https://cnb.cool/example/team/agnes_core/-/pulls/1131
 ```
 
 该命令独占审查锁，与服务审查互斥；运行期间监听和队列仍可工作。服务中的不同 PR worker 共享该锁，可在配置并发上限内独立审查。已有服务审查时，该独立联调命令会明确拒绝启动。
@@ -179,11 +185,11 @@ ultra
 
 PR 列表持续翻页直到返回空页，不假设代理会按请求的每页数量返回；分页重复或未完成时停止创建，避免漏查已有 PR。
 
-配置已在 `config.example.toml` 中给出：`scheduled_pr_enabled=true`、`scheduled_pr_head="feat-ca"`、`scheduled_pr_base="pavo-dev"`、`scheduled_pr_author="example-author"`、`scheduled_pr_interval=180`，`scheduled_pr_routes` 列出两组 head/base。关闭此能力可设置 `scheduled_pr_enabled=false`。
+示例配置默认关闭此能力；启用时在 `config.local.toml` 设置 `scheduled_pr_enabled=true`、`scheduled_pr_head="feat-ca"`、`scheduled_pr_base="pavo-dev"`、`scheduled_pr_author="example-author"`、`scheduled_pr_interval=180`，`scheduled_pr_routes` 列出两组 head/base。关闭此能力可设置 `scheduled_pr_enabled=false`。
 
 **组员只需提供他自己的 SXDevOps CNB MCP 配置中的鉴权 Token。** 该 SXDevOps 账号须已经接通他自己的 CNB 账号。当前注册的 `agnes-cnb` 是 SXDevOps 代理，不能把 CNB 个人访问令牌当作它的鉴权 Token 使用。服务复用注册 MCP 的地址，只有提单连接从 `ASHEN_PR_SXDEVOPS_TOKEN` 读取组员凭据；原审批连接仍读取原凭据。用户名配置只用于创建后的校验，不能改变 Token 所代表的身份。
 
-默认使用内网填写页，地址可在 `.venv/bin/ashen status` 的 `credential_page.url` 查看。本机监听 `0.0.0.0:8766`，自动使用当前默认网卡的内网 IP；如需固定地址，设置 `credential_page_public_url`。页面与父服务一起启动，无需独立运行 Web 服务。
+默认使用内网填写页，地址可在 `.venv/bin/ashen --config ./config.local.toml status` 的 `credential_page.url` 查看。本机监听 `0.0.0.0:8766`，自动使用当前默认网卡的内网 IP；如需固定地址，设置 `credential_page_public_url`。页面与父服务一起启动，无需独立运行 Web 服务。
 
 1. 缺少提单 Token 时打开本机填写页；当前已关闭群提醒。
 2. 示例用户甲打开页面，粘贴自己的 SXDevOps MCP Token。页面只读检查 MCP 工具与目标仓库访问能力，不创建测试 PR；当前代理未提供查询当前 CNB 用户的工具，实际作者在创建后回读核验。
@@ -193,25 +199,25 @@ PR 列表持续翻页直到返回空页，不假设代理会按请求的每页�
 
 已保存的提单 Token 在服务退出或机器重启后自动恢复；确认失效时将本机配置标记为禁用，通过页面重新填写后恢复。原审批身份保持独立，不从本页填入的组员 Token 获取；重启后原审批凭据若也缺失，仍需由原有方式注入。`pause` 暂停后续提单检查；已经发出的创建请求继续回读完成。服务升级会等当前填写验证和群提醒完成。
 
-备用终端入口仍可使用 `.venv/bin/ashen reload --prompt-pr-token`。输入隐藏、不保存；如果当前终端也缺原审批凭据，会先提示输入原账号 Token。此入口验证通过后等待现有任务完成再加载服务。
+备用终端入口仍可使用 `.venv/bin/ashen --config ./config.local.toml reload --prompt-pr-token`。输入隐藏、不保存；如果当前终端也缺原审批凭据，会先提示输入原账号 Token。此入口验证通过后等待现有任务完成再加载服务。
 
 只读预览当前是否已有 PR、是否有变更（使用现有读取身份，不创建 PR）：
 
 ```sh
-.venv/bin/ashen pr-check
+.venv/bin/ashen --config ./config.local.toml pr-check
 ```
 
-`.venv/bin/ashen status` 的 `scheduled_pr` 显示最近检查状态、PR 链接和下一次检查时间；`scheduled_pr.routes` 分别显示每条规则的结果，条目中的 `last_created` 保存成功创建回执、`pending` 非空表示该规则创建结果尚需核对。常见状态是 `existing`（已有 PR）、`no_changes`（无变更）、`created`（创建并确认）、`missing_credential`（未输入组员 Token）和 `unknown`（结果待核对，不重复发送）。电脑睡眠或服务停止时不会执行检查，恢复后继续。
+`.venv/bin/ashen --config ./config.local.toml status` 的 `scheduled_pr` 显示最近检查状态、PR 链接和下一次检查时间；`scheduled_pr.routes` 分别显示每条规则的结果，条目中的 `last_created` 保存成功创建回执、`pending` 非空表示该规则创建结果尚需核对。常见状态是 `existing`（已有 PR）、`no_changes`（无变更）、`created`（创建并确认）、`missing_credential`（未输入组员 Token）和 `unknown`（结果待核对，不重复发送）。电脑睡眠或服务停止时不会执行检查，恢复后继续。
 
 ## 3. 状态、停止和恢复
 
 | 动作 | 命令 |
 |---|---|
-| 查看连接、worker、最近任务和发送状态 | `.venv/bin/ashen status` |
-| 暂停领取新审查，继续收消息与回传 | `.venv/bin/ashen pause` |
-| 恢复队列 | `.venv/bin/ashen resume` |
-| 优雅停止整个服务 | `.venv/bin/ashen stop` |
-| 重排未达到次数上限的失败任务 | `.venv/bin/ashen retry om_消息ID` |
+| 查看连接、worker、最近任务和发送状态 | `.venv/bin/ashen --config ./config.local.toml status` |
+| 暂停领取新审查，继续收消息与回传 | `.venv/bin/ashen --config ./config.local.toml pause` |
+| 恢复队列 | `.venv/bin/ashen --config ./config.local.toml resume` |
+| 优雅停止整个服务 | `.venv/bin/ashen --config ./config.local.toml stop` |
+| 重排未达到次数上限的失败任务 | `.venv/bin/ashen --config ./config.local.toml retry om_消息ID` |
 
 `stop` 写入控制状态，服务在 1 秒内开始关闭；子进程先关闭 stdin/SIGTERM，最多等待 12 秒，不使用 SIGKILL。SIGINT/SIGTERM 同样优雅停止。重新运行 `serve` 恢复持久队列；已完成的审查只恢复未发送的结果，不重新审查。中断的审查最多总计尝试 2 次；默认单次超时 1800 秒。
 
@@ -223,7 +229,7 @@ SQLite 使用 message_id 唯一键，event_id 改变不会重新入队。同一�
 
 因 PR 的 base/head 变化导致审查失效时，使用 `version_max_attempts=5` 的总尝试上限（含首轮），普通错误仍使用 `max_attempts=2`。30 秒后开始检查 PR 元数据，每 30 秒检查一次，base/head 连续 `version_stable_seconds=120` 秒不变才启动下一次完整审查；任一分支变化会重新计算稳定时间。等待阶段不启动 Codex，不因每次检查额外增加尝试次数；真正重新审查仍消耗模型用量。稳定等待最长 10 分钟，超过就停止并提示待分支稳定后重新发起。PR 关闭或合并时停止自动重试。
 
-进度查询会显示“等待 PR 分支稳定（尚未启动 Codex）”和当前稳定秒数。每次审查结束仍严格核对 base/head/state，变化则丢弃旧版本结果，不发布或通过评审；差异另存 `version-change.json`，群内说明变化的是 base 还是 head。不能通过提高轮次保证在持续提交期间一定成功。`.venv/bin/ashen retry om_消息ID` 按错误类型判断剩余次数，可恢复原来在第 2 轮因版本变化停止、现在仍低于 5 轮上限的任务。
+进度查询会显示“等待 PR 分支稳定（尚未启动 Codex）”和当前稳定秒数。每次审查结束仍严格核对 base/head/state，变化则丢弃旧版本结果，不发布或通过评审；差异另存 `version-change.json`，群内说明变化的是 base 还是 head。不能通过提高轮次保证在持续提交期间一定成功。`.venv/bin/ashen --config ./config.local.toml retry om_消息ID` 按错误类型判断剩余次数，可恢复原来在第 2 轮因版本变化停止、现在仍低于 5 轮上限的任务。
 
 每个回复阶段拥有持久发送账本和稳定的 idempotency key；CLI 超时或崩溃后在同一个幂等窗口内有限重试。飞书只保证一小时内去重，因此第一次发送超过 55 分钟或达到重试上限后进入 `uncertain`，不会盲目重发。`blocked` 代表明确的发送门禁，`uncertain` 需要查看群内实际消息及本地报告后人工处理。不会因为发送失败重新运行 Codex。
 
@@ -237,17 +243,17 @@ SQLite 使用 message_id 唯一键，event_id 改变不会重新入队。同一�
 
 ```sh
 cd /path/to/projects/ashen-review-bot
-.venv/bin/ashen install-launchd --next-login
+.venv/bin/ashen --config ./config.local.toml install-launchd --next-login
 ```
 
 生成的 plist 保存在项目数据目录，通过 `~/Library/LaunchAgents/local.ashen-review-bot.plist` 符号链接注册；不把凭据写入 plist。电脑重启并登录 macOS 后自动启动，异常退出由 launchd 重启，正常 `stop` 不自动重启。`--next-login` 不加载第二个服务，也不打断当前任务；此时 `launchctl print` 尚不会显示已加载任务。
 
-没有手动服务运行时，可用 `.venv/bin/ashen install-launchd` 立即加载；已加载后手动恢复用 `launchctl kickstart gui/$(id -u)/local.ashen-review-bot`。填写页和监听可在缺 CNB Token 时启动，但原有审批功能仍需要原账号的 MCP 凭据。
+没有手动服务运行时，可用 `.venv/bin/ashen --config ./config.local.toml install-launchd` 立即加载；已加载后手动恢复用 `launchctl kickstart gui/$(id -u)/local.ashen-review-bot`。填写页和监听可在缺 CNB Token 时启动，但原有审批功能仍需要原账号的 MCP 凭据。
 
 卸载停止该 launchd 服务并删除其 plist，保留所有运行数据：
 
 ```sh
-.venv/bin/ashen uninstall-launchd
+.venv/bin/ashen --config ./config.local.toml uninstall-launchd
 ```
 
 ## 5. 审查边界与运行数据

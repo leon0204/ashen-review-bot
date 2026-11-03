@@ -1,4 +1,6 @@
 # Sanitized template. Copy to config.local.toml and provide your own values.
+# Field sources, browser adapter settings, and startup: docs/CONFIGURATION.md
+# --config must appear before the subcommand: ashen --config ./config.local.toml start
 app_id = "cli_example"
 chat_id = "oc_example"
 bot_open_id = "ou_examplebot"
